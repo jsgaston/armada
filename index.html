@@ -754,8 +754,8 @@ table.mt5.deals thead th{font:600 12px Archivo;color:var(--muted);text-align:rig
   </div>
   <div class="rail">
     <div class="wrap">
-      <div class="rail-item"><p class="t">Return</p><p class="v" id="r-total">—</p><p class="s" id="r-total-s">&nbsp;</p></div>
-      <div class="rail-item"><p class="t">Net profit</p><p class="v" id="r-roi">—</p><p class="s" id="r-roi-s">&nbsp;</p></div>
+      <div class="rail-item" title="Time-weighted: what the bots did with the money in the account, with deposits and withdrawals left out. A loss of nearly the whole balance stays in this figure even after new money is deposited."><p class="t">Return</p><p class="v" id="r-total">—</p><p class="s" id="r-total-s">&nbsp;</p></div>
+      <div class="rail-item" title="Money: balance now minus starting balance, deposits and withdrawals. Money withdrawn before a loss counts here, so this can be positive while the time-weighted return is negative."><p class="t">Net profit</p><p class="v" id="r-roi">—</p><p class="s" id="r-roi-s">&nbsp;</p></div>
       <div class="rail-item"><p class="t">Profit factor</p><p class="v" id="r-pf">—</p><p class="s" id="r-pf-s">&nbsp;</p></div>
       <div class="rail-item"><p class="t">Deepest drawdown</p><p class="v" id="r-dd">—</p><p class="s" id="r-dd-s">&nbsp;</p></div>
       <div class="rail-item"><p class="t">Recovery factor</p><p class="v" id="r-rec">—</p><p class="s" id="r-rec-s">&nbsp;</p></div>
@@ -1867,10 +1867,13 @@ function buildSeries(sc, kind){
   if(kind==='trade' && tl && tl.t && tl.t.length){
     const sb = sc.kind==='account' && !nil(ACC.starting_balance) ? ACC.starting_balance : null;
     const t0 = EQ.length ? Math.min(Date.parse(EQ[0].d+'T00:00:00Z'), tl.t[0]*1000-60000) : tl.t[0]*1000-60000;
+    /* balance after each trade = starting balance + profit + deposits - withdrawals up to that day */
+    const fl=(ACC.flows||[]).filter(f=>f&&f.k!=='start'&&f.d&&fnum(f.a)).sort((a,b)=>a.d.localeCompare(b.d));
+    const flowsTo=day=>fl.reduce((s,f)=>f.d<=day?s+Number(f.a):s,0);
     const pts=[{x:t0,v:100,p:0,b:sb,dd:0,i:0}]; let v=100,p=0,peak=100;
     tl.t.forEach((t,i)=>{
-      v*=1+tl.r[i]/100; if(tl.p) p+=tl.p[i]; peak=Math.max(peak,v);
-      pts.push({x:t*1000,v,p:tl.p?p:null,b:(sb!=null&&tl.p)?sb+p:null,dd:(v/peak-1)*100,i:i+1,r:tl.r[i],pnl:tl.p?tl.p[i]:null,c:tl.c?tl.c[i]:null});
+      v*=Math.max(0,1+tl.r[i]/100); if(tl.p) p+=tl.p[i]; peak=Math.max(peak,v);
+      pts.push({x:t*1000,v,p:tl.p?p:null,b:(sb!=null&&tl.p)?sb+p+flowsTo(new Date(t*1000).toISOString().slice(0,10)):null,dd:peak>0?(v/peak-1)*100:0,i:i+1,r:tl.r[i],pnl:tl.p?tl.p[i]:null,c:tl.c?tl.c[i]:null});
     });
     return pts;
   }
